@@ -17,9 +17,9 @@ while str(DASHBOARD_DIR) in sys.path:
 import streamlit as st
 
 from app.core.config import get_settings
-from app.dashboard.client import ApiClient
 from app.dashboard.components import (
     render_api_status_banner,
+    render_auth_sidebar,
     render_causality_disclaimer,
     render_contributions_chart,
     render_header,
@@ -32,7 +32,7 @@ st.set_page_config(page_title="Single Prediction — SentinelPM", page_icon="⚙
 
 settings = get_settings()
 api_url = os.getenv("SENTINELPM_API_URL", settings.api_url)
-client = ApiClient(base_url=api_url)
+client = render_auth_sidebar(api_url)
 is_connected = client.is_available()
 
 render_header(

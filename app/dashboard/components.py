@@ -7,6 +7,41 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
+from app.dashboard.client import ApiClient
+
+
+def render_auth_sidebar(api_url: str) -> ApiClient:
+    """Render sidebar JWT login/logout controls and return an authenticated ApiClient."""
+    token = st.session_state.get("auth_token")
+    username = st.session_state.get("auth_username")
+    role = st.session_state.get("auth_role")
+    client = ApiClient(base_url=api_url, token=token)
+
+    with st.sidebar.expander("🔐 Account & RBAC Session", expanded=token is None):
+        if token and username:
+            st.success(f"Signed in as **{username}** (`{role}`)")
+            if st.button("Sign Out", key="sentinelpm_logout_btn"):
+                st.session_state.pop("auth_token", None)
+                st.session_state.pop("auth_username", None)
+                st.session_state.pop("auth_role", None)
+                st.rerun()
+        else:
+            login_user = st.text_input("Username", value="admin", key="sentinelpm_login_user")
+            login_pass = st.text_input(
+                "Password", value="Admin@123!", type="password", key="sentinelpm_login_pass"
+            )
+            if st.button("Sign In", key="sentinelpm_login_btn"):
+                try:
+                    auth_data = client.login(login_user, login_pass)
+                    st.session_state["auth_token"] = auth_data["access_token"]
+                    st.session_state["auth_username"] = auth_data["username"]
+                    st.session_state["auth_role"] = auth_data["role"]
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Authentication failed: {exc}")
+
+    return ApiClient(base_url=api_url, token=st.session_state.get("auth_token"))
+
 
 def render_header(title: str, subtitle: str | None = None) -> None:
     """Render consistent page header with branding."""

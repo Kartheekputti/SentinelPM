@@ -43,6 +43,8 @@ mlartifacts/
 .DS_Store
 Thumbs.db
 
-# Logs
+# Logs & local databases
 *.log
 logs/
+*.db
+*.sqlite*

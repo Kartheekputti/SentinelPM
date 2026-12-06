@@ -18,9 +18,14 @@ from app.api.dependencies import (
     get_inference_service,
     get_model_explainer,
     get_monitoring_tracker,
+    get_repository,
+    init_database_manager,
+    init_mqtt_service,
+    set_database_manager,
 )
 from app.api.routes import router
 from app.api.schemas import ErrorDetail, ErrorResponse
+from app.auth.security import ensure_default_users
 from app.core.config import Settings, get_settings
 from app.core.exceptions import ExplainabilityError, InferenceError, ModelRegistryError
 from app.core.logging import get_logger
@@ -30,8 +35,17 @@ logger = get_logger(__name__)
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Application lifecycle manager to initialize and warm up model services."""
+    """Application lifecycle manager to initialize DB, model services, and MQTT ingestion."""
     logger.info("Initializing SentinelPM API services...")
+    active_settings: Settings = getattr(app.state, "settings", None) or get_settings()
+
+    # Initialize database and seed RBAC users
+    try:
+        init_database_manager(active_settings)
+        ensure_default_users(get_repository(), active_settings)
+        logger.info("Database and default RBAC users initialized.")
+    except Exception as exc:
+        logger.warning("Database initialization skipped/failed at startup: %s", exc)
 
     # Warm up inference service, explainer, and drift detector
     try:
@@ -51,8 +65,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             exc,
         )
 
+    # Start MQTT real-time sensor ingestion if enabled
+    mqtt_service = init_mqtt_service(active_settings)
+    mqtt_service.start()
+
     yield
+
     logger.info("Shutting down SentinelPM API.")
+    mqtt_service.stop()
+    set_database_manager(None)
 
 
 class RequestTracingMiddleware(BaseHTTPMiddleware):

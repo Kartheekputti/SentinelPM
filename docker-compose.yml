@@ -1,4 +1,35 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sentinelpm-postgres
+    environment:
+      - POSTGRES_DB=sentinelpm
+      - POSTGRES_USER=sentinelpm
+      - POSTGRES_PASSWORD=sentinelpm
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinelpm -d sentinelpm"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - sentinelpm-net
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: sentinelpm-mosquitto
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./configs/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
+    networks:
+      - sentinelpm-net
+
   api:
     build:
       context: .
@@ -12,14 +43,26 @@ services:
       - SENTINELPM_LOG_LEVEL=INFO
       - SENTINELPM_API_PORT=8000
       - SENTINELPM_ACTIVE_MODEL=random_forest
+      - SENTINELPM_DATABASE_URL=postgresql+psycopg://sentinelpm:sentinelpm@postgres:5432/sentinelpm
+      - SENTINELPM_AUTH_ENABLED=true
+      - SENTINELPM_JWT_SECRET_KEY=${SENTINELPM_JWT_SECRET_KEY:-sentinelpm-docker-secret-change-me}
+      - SENTINELPM_MQTT_ENABLED=true
+      - SENTINELPM_MQTT_BROKER_HOST=mosquitto
+      - SENTINELPM_MQTT_BROKER_PORT=1883
     volumes:
-      - ./artifacts:/app/artifacts:ro
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 15s
     restart: unless-stopped
     networks:
       - sentinelpm-net
@@ -27,7 +70,18 @@ services:
   dashboard:
     image: sentinelpm:latest
     container_name: sentinelpm-dashboard
-    command: ["streamlit", "run", "app/dashboard/dashboard.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+    command:
+      [
+        "streamlit",
+        "run",
+        "app/dashboard/dashboard.py",
+        "--server.port",
+        "8501",
+        "--server.address",
+        "0.0.0.0",
+        "--server.headless",
+        "true",
+      ]
     ports:
       - "8501:8501"
     environment:
@@ -39,6 +93,44 @@ services:
     restart: unless-stopped
     networks:
       - sentinelpm-net
+
+  retrainer:
+    image: sentinelpm:latest
+    container_name: sentinelpm-retrainer
+    command: ["python", "-m", "scripts.retrain_worker"]
+    environment:
+      - SENTINELPM_ENVIRONMENT=prod
+      - SENTINELPM_DATABASE_URL=postgresql+psycopg://sentinelpm:sentinelpm@postgres:5432/sentinelpm
+      - SENTINELPM_RETRAIN_ENABLED=true
+      - SENTINELPM_RETRAIN_INTERVAL_SECONDS=3600
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - sentinelpm-net
+
+  mqtt-simulator:
+    image: sentinelpm:latest
+    container_name: sentinelpm-mqtt-simulator
+    profiles: ["demo"]
+    command: ["python", "-m", "scripts.mqtt_simulator", "--host", "mosquitto", "--interval", "5"]
+    depends_on:
+      mosquitto:
+        condition: service_started
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - sentinelpm-net
+
+volumes:
+  postgres_data:
 
 networks:
   sentinelpm-net:

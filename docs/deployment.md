@@ -2,7 +2,13 @@
 
 ## 1. Overview
 
-SentinelPM is packaged as a lightweight, reproducible container ecosystem using Docker and Docker Compose. A single multi-purpose image (`sentinelpm:latest`) based on `python:3.11-slim` powers both the FastAPI prediction backend and the Streamlit industrial dashboard.
+SentinelPM is packaged as a complete, reproducible container ecosystem using Docker and Docker Compose. It runs:
+- **`postgres`** (`postgres:16-alpine`): Persistent storage for machine records, prediction history, RBAC users, and retraining audit logs.
+- **`mosquitto`** (`eclipse-mosquitto:2`): MQTT broker for real-time industrial sensor telemetry ingestion.
+- **`api`** (`sentinelpm:latest`): FastAPI prediction, SHAP explainability, JWT/RBAC auth, and MQTT subscriber backend.
+- **`dashboard`** (`sentinelpm:latest`): Multi-page Streamlit industrial dashboard.
+- **`retrainer`** (`sentinelpm:latest`): Automated champion-challenger retraining worker.
+- **`mqtt-simulator`** (`--profile demo`): Optional simulated sensor telemetry publisher.
 
 ```mermaid
 flowchart TD
@@ -86,6 +92,11 @@ The following environment variables can be overridden in `docker-compose.yml` or
 | `SENTINELPM_API_PORT` | `8000` | Port on which Uvicorn binds |
 | `SENTINELPM_ACTIVE_MODEL` | `random_forest` | Target model architecture (`random_forest`, `xgboost`) |
 | `SENTINELPM_API_URL` | `http://api:8000` | Target URL used by Streamlit to reach FastAPI |
+| `SENTINELPM_DATABASE_URL` | `postgresql+psycopg://...` | SQLAlchemy connection string (PostgreSQL in Compose, SQLite locally) |
+| `SENTINELPM_AUTH_ENABLED` | `true` (Compose) / `false` (local) | Enforce JWT Bearer auth and RBAC roles (`admin`, `operator`, `viewer`) |
+| `SENTINELPM_MQTT_ENABLED` | `true` (Compose) / `false` (local) | Enable real-time MQTT telemetry subscriber |
+| `SENTINELPM_MQTT_BROKER_HOST` | `mosquitto` (Compose) | MQTT broker hostname |
+| `SENTINELPM_RETRAIN_INTERVAL_SECONDS` | `3600` | Automated retraining worker check interval |
 
 ---
 

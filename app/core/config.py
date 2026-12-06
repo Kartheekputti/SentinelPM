@@ -57,6 +57,29 @@ class Settings(BaseModel):
     dashboard_port: int = 8501
     max_upload_size_mb: int = 10
 
+    # Part 4: Database, Auth/RBAC, MQTT Ingestion & Retraining
+    database_url: str = "sqlite:///data/sentinelpm.db"
+    auth_enabled: bool = False
+    jwt_secret_key: str = "sentinelpm-dev-secret-change-in-production-32b"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 120
+    default_admin_username: str = "admin"
+    default_admin_password: str = "Admin@123!"
+    default_operator_username: str = "operator"
+    default_operator_password: str = "Operator@123!"
+    default_viewer_username: str = "viewer"
+    default_viewer_password: str = "Viewer@123!"
+
+    mqtt_enabled: bool = False
+    mqtt_broker_host: str = "localhost"
+    mqtt_broker_port: int = 1883
+    mqtt_topic: str = "sentinelpm/sensors/+/telemetry"
+    mqtt_client_id: str = "sentinelpm-ingestor"
+
+    retrain_enabled: bool = False
+    retrain_interval_seconds: int = 3600
+    retrain_min_pr_auc: float = 0.70
+
     model_config = {"frozen": True, "validate_default": True}
 
     @field_validator("log_level")

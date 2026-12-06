@@ -30,8 +30,9 @@ COPY scripts/ /app/scripts/
 COPY artifacts/ /app/artifacts/
 COPY README.md /app/
 
-# Set ownership to unprivileged user
-RUN chown -R appuser:appgroup /app
+# Ensure runtime data/artifacts directories exist and set ownership to unprivileged user
+RUN mkdir -p /app/data/raw /app/data/processed /app/artifacts/models /app/artifacts/reports && \
+    chown -R appuser:appgroup /app
 
 USER appuser
 

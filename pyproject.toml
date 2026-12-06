@@ -34,6 +34,11 @@ full = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
     "streamlit>=1.32",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.1",
+    "PyJWT>=2.8",
+    "bcrypt>=4.1",
+    "paho-mqtt>=2.0",
 ]
 
 [tool.setuptools.packages.find]

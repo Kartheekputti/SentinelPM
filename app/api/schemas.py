@@ -102,3 +102,108 @@ class MonitoringSummaryResponse(BaseModel):
     telemetry: dict[str, Any]
     drift_report: dict[str, Any] | None = None
     active_alerts: list[dict[str, Any]]
+
+
+# ----------------------------------------------------------------------
+# Authentication & RBAC Schemas
+# ----------------------------------------------------------------------
+class LoginRequest(BaseModel):
+    """Username and password credentials for JWT token issuance."""
+
+    username: str = Field(..., min_length=1, max_length=64)
+    password: str = Field(..., min_length=1)
+
+
+class TokenResponse(BaseModel):
+    """JWT Bearer token response."""
+
+    access_token: str
+    token_type: str = "bearer"
+    username: str
+    role: str
+
+
+class UserCreateRequest(BaseModel):
+    """Admin request payload to register a new RBAC user."""
+
+    username: str = Field(..., min_length=3, max_length=64)
+    email: str = Field(..., min_length=5, max_length=255)
+    password: str = Field(..., min_length=6, max_length=128)
+    role: Literal["viewer", "operator", "admin"] = "viewer"
+
+
+class UserResponse(BaseModel):
+    """Public user profile representation without credentials."""
+
+    id: int | None = None
+    username: str
+    email: str | None = None
+    role: str
+    is_active: bool = True
+    created_at: str | None = None
+
+
+# ----------------------------------------------------------------------
+# Machines & Prediction History Schemas
+# ----------------------------------------------------------------------
+class MachineUpsertRequest(BaseModel):
+    """Payload to register or update an industrial machine record."""
+
+    machine_id: str = Field(..., min_length=1, max_length=64)
+    name: str | None = Field(default=None, max_length=128)
+    machine_type: Literal["L", "M", "H"] = "M"
+    location: str = Field(default="Factory Floor A", max_length=128)
+    status: Literal["operational", "maintenance", "warning", "offline"] = "operational"
+
+
+class MachineResponse(BaseModel):
+    """Persisted industrial machine record."""
+
+    id: int
+    machine_id: str
+    name: str
+    machine_type: str
+    location: str
+    status: str
+    last_risk_level: str | None = None
+    last_seen_at: str | None = None
+    created_at: str | None = None
+
+
+class PredictionHistoryResponse(BaseModel):
+    """List of persisted prediction history records."""
+
+    count: int
+    items: list[dict[str, Any]]
+
+
+# ----------------------------------------------------------------------
+# Automated Retraining & MQTT Ingestion Schemas
+# ----------------------------------------------------------------------
+class RetrainRequest(BaseModel):
+    """Request to trigger automated model retraining."""
+
+    trigger_reason: str = Field(default="manual", max_length=64)
+    force: bool = False
+    fast: bool = True
+
+
+class RetrainResponse(BaseModel):
+    """Outcome of an automated retraining run."""
+
+    run_id: str
+    trigger_reason: str
+    status: str
+    previous_model: str | None = None
+    new_model: str | None = None
+    previous_cv_score: float | None = None
+    new_cv_score: float | None = None
+    promoted: bool
+    message: str
+
+
+class MqttTelemetryIngestRequest(BaseModel):
+    """Payload to simulate or inject an MQTT telemetry event through the ingestion pipeline."""
+
+    topic: str = Field(default="sentinelpm/sensors/M14860/telemetry", max_length=255)
+    payload: dict[str, Any]

@@ -18,9 +18,9 @@ import pandas as pd
 import streamlit as st
 
 from app.core.config import get_settings
-from app.dashboard.client import ApiClient
 from app.dashboard.components import (
     render_api_status_banner,
+    render_auth_sidebar,
     render_drift_disclaimer,
     render_header,
     render_simulated_data_disclaimer,
@@ -30,7 +30,7 @@ st.set_page_config(page_title="Monitoring & Drift â€” SentinelPM", page_icon="âš
 
 settings = get_settings()
 api_url = os.getenv("SENTINELPM_API_URL", settings.api_url)
-client = ApiClient(base_url=api_url)
+client = render_auth_sidebar(api_url)
 is_connected = client.is_available()
 
 render_header(
